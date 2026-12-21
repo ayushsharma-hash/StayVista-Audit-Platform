@@ -6,9 +6,10 @@ import { Shell } from "@/components/shell";
 import { Button, Card, Field, PageHeader, ProgressBar, StatusBadge, formatDate, inputClass } from "@/components/ui";
 import { progress } from "@/lib/audit";
 import { allocate, createAudit, unallocate } from "@/lib/actions";
+import { activeChecklist, checklistFor, MODE_LABEL } from "@/lib/checklist";
 import { useStore } from "@/lib/store";
 import { AUDIT_STATUSES, STATUS_LABEL, type AuditStatus } from "@/lib/status";
-import type { Audit } from "@/lib/types";
+import type { Audit, AuditMode } from "@/lib/types";
 
 export default function AdminAuditsPage() {
   return (
@@ -24,6 +25,8 @@ function Audits() {
   const [creating, setCreating] = useState(false);
   const [propertyId, setPropertyId] = useState(state.properties[0]?.id ?? "");
   const [cycle, setCycle] = useState("January 2027");
+  const [mode, setMode] = useState<AuditMode>("live");
+  const active = activeChecklist(state.checklists, mode);
   const list = state.audits.filter((a) => filter === "all" || a.status === filter);
 
   return (
@@ -47,18 +50,20 @@ function Audits() {
                 ))}
               </select>
             </Field>
-            <Field label="Audit type" hint="Pre-live questions are not loaded yet.">
-              <select className={inputClass} value="live" disabled>
+            <Field label="Audit type" hint={active ? `Uses checklist v${active.version} (${active.questions.length} questions)` : "No checklist loaded for this type"}>
+              <select className={inputClass} value={mode} onChange={(e) => setMode(e.target.value as AuditMode)}>
                 <option value="live">Live</option>
+                <option value="prelive">Pre-live</option>
               </select>
             </Field>
             <Field label="Cycle">
               <input className={inputClass} value={cycle} onChange={(e) => setCycle(e.target.value)} />
             </Field>
             <Button
+              disabled={!active || !propertyId}
               onClick={() => {
                 if (!me) return;
-                update((s) => createAudit(s, propertyId, me.id, cycle.trim() || "Unscheduled"));
+                update((s) => createAudit(s, { propertyId, mode, cycle: cycle.trim() || "Unscheduled" }, me.id));
                 setCreating(false);
                 setFilter("all");
               }}
@@ -96,12 +101,12 @@ function Audits() {
 }
 
 function AuditLine({ audit }: { audit: Audit }) {
-  const { state, me, property, user, update } = useStore();
+  const { state, me, property, user, update, questionsFor } = useStore();
   const p = property(audit.propertyId);
   const auditors = state.users.filter((u) => u.role === "auditor");
   const [pick, setPick] = useState(audit.auditorId ?? auditors[0]?.id ?? "");
   if (!p) return null;
-  const prog = progress(audit, p);
+  const prog = progress(audit, p, questionsFor(audit));
 
   return (
     <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-6 sm:px-5">
@@ -111,7 +116,7 @@ function AuditLine({ audit }: { audit: Audit }) {
           <StatusBadge status={audit.status} />
         </div>
         <p className="mt-0.5 text-sm text-muted">
-          {audit.code} · {p.type === "villa" ? "Villa" : "Resort"} · Live · {audit.cycle}
+          {audit.code} · {p.type === "villa" ? "Villa" : "Resort"} · {MODE_LABEL[audit.mode]} · {audit.cycle} · Checklist v{checklistFor(state, audit)?.version ?? "?"}
         </p>
       </div>
 

@@ -2,7 +2,8 @@ import type { AuditStatus } from "./status";
 
 export type Role = "admin" | "auditor" | "qc";
 export type Result = "pass" | "partial" | "fail" | "na";
-export type QuestionScope = "property" | "bedroom" | "bathroom";
+/** property_bedroom: asked once for the property and again in each sampled bedroom (PL-094). */
+export type QuestionScope = "property" | "bedroom" | "bathroom" | "property_bedroom";
 export type AuditMode = "live" | "prelive";
 export type PropertyType = "villa" | "resort";
 
@@ -21,8 +22,6 @@ export interface Property {
   type: PropertyType;
   city: string;
   locality: string;
-  bedrooms: number;
-  bathrooms: number;
   managerName: string;
 }
 
@@ -34,6 +33,21 @@ export interface Question {
   /** As written in the sheet's Applicability column: All, Villa/Resort, Resort/Residency. */
   applicability: string;
   criticality: "Standard" | "Critical";
+  /** Column H as written in the sheet. */
+  sheetScope: string;
+  /** Set when a client decision is still open for this row. */
+  parked?: string;
+}
+
+export interface ChecklistVersion {
+  id: string;
+  mode: AuditMode;
+  version: number;
+  source: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  questions: Question[];
+  headerFields: string[];
 }
 
 export interface Room {
@@ -46,13 +60,18 @@ export interface Room {
 
 export interface Answer {
   result?: Result;
+  /** When the answer was last selected. Rework checks this against the rejection time. */
+  resultAt?: string;
   photoId?: string;
+  photoAt?: string;
   updatedAt: string;
 }
 
 export interface Closing {
   photoId?: string;
+  photoAt?: string;
   signatureId?: string;
+  signatureAt?: string;
   managerName: string;
   updatedAt?: string;
 }
@@ -84,6 +103,8 @@ export interface Audit {
   code: string;
   propertyId: string;
   mode: AuditMode;
+  /** The checklist version the audit was created with. Later uploads do not change it. */
+  checklistVersionId: string;
   cycle: string;
   status: AuditStatus;
   auditorId?: string;
@@ -96,8 +117,9 @@ export interface Audit {
   completedAt?: string;
   gps?: GpsFix;
   gpsNote?: string;
-  bedroomsTotal: number;
-  bathroomsTotal: number;
+  /** Typed by the auditor on site. Null until entered. */
+  bedroomsTotal: number | null;
+  bathroomsTotal: number | null;
   rooms: Room[];
   roomsConfirmedAt?: string;
   answers: Record<string, Answer>;
@@ -107,7 +129,6 @@ export interface Audit {
   reworkItems: string[];
   /** Answers as they were when QC rejected, so rework can show "before". */
   reworkBefore: Record<string, Answer>;
-  reworkClosingBefore?: Closing;
 }
 
 export interface AppState {
@@ -115,5 +136,8 @@ export interface AppState {
   currentUserId: string | null;
   users: User[];
   properties: Property[];
+  checklists: ChecklistVersion[];
   audits: Audit[];
+  /** Supabase only: accounts that exist but have no role yet. */
+  pendingUsers?: { id: string; name: string; email: string }[];
 }

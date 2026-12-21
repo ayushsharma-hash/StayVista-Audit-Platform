@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { newPhotoId, putPhoto } from "@/lib/photos";
+import { storeImage } from "@/lib/photos";
 import { Button } from "./ui";
 
 /** Signature drawn with a finger, stylus or mouse. Saved as a PNG in local photo storage. */
-export function SignaturePad({ onSave, disabled }: { onSave: (id: string) => void; disabled?: boolean }) {
+export function SignaturePad({ auditId, onSave, disabled }: { auditId: string; onSave: (id: string) => void; disabled?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
   const [hasInk, setHasInk] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const c = canvas.current;
@@ -74,12 +75,14 @@ export function SignaturePad({ onSave, disabled }: { onSave: (id: string) => voi
     const c = canvas.current;
     if (!c || !hasInk) return;
     setSaving(true);
+    setError(null);
     try {
       const blob = await new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("encode"))), "image/png"));
-      const id = newPhotoId("sig");
-      await putPhoto(id, blob);
+      const id = await storeImage(blob, auditId, "sig");
       onSave(id);
       clear();
+    } catch {
+      setError("The signature couldn’t be saved. Check the connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -110,6 +113,7 @@ export function SignaturePad({ onSave, disabled }: { onSave: (id: string) => voi
           {saving ? "Saving…" : "Save signature"}
         </Button>
       </div>
+      {error && <p className="mt-2 text-xs text-fail">{error}</p>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getPhoto, isSampleId, samplePhotoUrl, sampleSignatureUrl, savePhotoFromFile } from "@/lib/photos";
+import { getPhoto, isSampleId, remotePhotoUrl, samplePhotoUrl, sampleSignatureUrl, savePhotoFromFile } from "@/lib/photos";
 import { cx, Icon } from "./ui";
 
 export function usePhotoUrl(id?: string): string | undefined {
@@ -18,6 +18,12 @@ export function usePhotoUrl(id?: string): string | undefined {
     }
     let objectUrl: string | undefined;
     let cancelled = false;
+    if (id.startsWith("sb:")) {
+      remotePhotoUrl(id).then((u) => !cancelled && setUrl(u));
+      return () => {
+        cancelled = true;
+      };
+    }
     getPhoto(id)
       .then((blob) => {
         if (cancelled || !blob) return;
@@ -63,6 +69,7 @@ export function Photo({ id, alt, className, onOpen }: { id?: string; alt: string
 
 /** One photo slot. Opens the rear camera on phones; on desktop it opens a file picker. */
 export function PhotoSlot({
+  auditId,
   photoId,
   onChange,
   disabled,
@@ -70,6 +77,7 @@ export function PhotoSlot({
   required,
   compact,
 }: {
+  auditId: string;
   photoId?: string;
   onChange: (id: string) => void;
   disabled?: boolean;
@@ -87,10 +95,10 @@ export function PhotoSlot({
     setBusy(true);
     setError(null);
     try {
-      const id = await savePhotoFromFile(file);
+      const id = await savePhotoFromFile(file, auditId);
       onChange(id);
     } catch {
-      setError("That photo couldn’t be saved. Try again.");
+      setError("That photo couldn’t be saved. Check the connection and try again.");
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";

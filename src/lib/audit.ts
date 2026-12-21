@@ -1,4 +1,4 @@
-import { appliesTo, questionById, questionsFor } from "./checklist";
+import { appliesTo, isPropertyScope, isRoomScope } from "./checklist";
 import type { Answer, Audit, Property, Question, Result, Room } from "./types";
 
 /* ------------------------------------------------------------------ */
@@ -12,8 +12,8 @@ export function sampleSize(total: number): number {
 
 /**
  * ASSUMPTION: the default sample is every other room (1, 3, 5 …), which spreads the
- * sample across the property. The PDF does not say how rooms are chosen, so the auditor
- * sees the suggestion and can swap rooms before confirming.
+ * sample across the property. Who selects the sample is parked, so the auditor sees the
+ * suggestion and can swap rooms before confirming.
  */
 export function defaultPicks(total: number): number[] {
   const k = sampleSize(total);
@@ -54,39 +54,51 @@ export interface Item {
 export const propertyKey = (qid: string) => `p:${qid}`;
 export const roomKey = (rid: string, qid: string) => `r:${rid}:${qid}`;
 
-export function propertyItems(audit: Audit, property: Property): Item[] {
-  return questionsFor(audit.mode)
-    .filter((q) => q.scope === "property" && appliesTo(q.applicability, property.type))
+export function propertyItems(property: Property, questions: Question[]): Item[] {
+  return questions
+    .filter((q) => isPropertyScope(q) && appliesTo(q.applicability, property.type))
     .map((q) => ({ key: propertyKey(q.id), question: q }));
 }
 
-export function itemsForRoom(audit: Audit, property: Property, room: Room): Item[] {
-  return questionsFor(audit.mode)
-    .filter((q) => q.scope === room.kind && appliesTo(q.applicability, property.type))
+export function itemsForRoom(property: Property, questions: Question[], room: Room): Item[] {
+  return questions
+    .filter((q) => isRoomScope(q, room.kind) && appliesTo(q.applicability, property.type))
     .map((q) => ({ key: roomKey(room.id, q.id), question: q, room }));
 }
 
-export function roomItems(audit: Audit, property: Property): Item[] {
-  return audit.rooms.flatMap((room) => itemsForRoom(audit, property, room));
+export function roomItems(audit: Audit, property: Property, questions: Question[]): Item[] {
+  return audit.rooms.flatMap((room) => itemsForRoom(property, questions, room));
 }
 
-export function allItems(audit: Audit, property: Property): Item[] {
-  return [...propertyItems(audit, property), ...roomItems(audit, property)];
+export function allItems(audit: Audit, property: Property, questions: Question[]): Item[] {
+  return [...propertyItems(property, questions), ...roomItems(audit, property, questions)];
+}
+
+/** Groups items by the sheet's section, keeping sheet order. */
+export function bySection(items: Item[]): { section: string; items: Item[] }[] {
+  const groups: { section: string; items: Item[] }[] = [];
+  for (const item of items) {
+    const last = groups[groups.length - 1];
+    if (last && last.section === item.question.section) last.items.push(item);
+    else {
+      const existing = groups.find((g) => g.section === item.question.section);
+      if (existing) existing.items.push(item);
+      else groups.push({ section: item.question.section, items: [item] });
+    }
+  }
+  return groups;
 }
 
 /** Decode any item key into something a person can read. */
-export function describeKey(audit: Audit, key: string): { title: string; where: string; questionId?: string } {
+export function describeKey(audit: Audit, questions: Question[], key: string): { title: string; where: string; questionId?: string } {
   if (key === CLOSING_PHOTO) return { title: "Closing property photo", where: "Closing" };
   if (key === CLOSING_SIGNATURE) return { title: "Manager signature", where: "Closing" };
   const parts = key.split(":");
-  if (parts[0] === "p") {
-    const q = questionById(parts[1]);
-    return { title: q?.text ?? parts[1], where: "Property", questionId: parts[1] };
-  }
+  const find = (id: string) => questions.find((q) => q.id === id);
+  if (parts[0] === "p") return { title: find(parts[1])?.text ?? parts[1], where: "Property", questionId: parts[1] };
   if (parts[0] === "r") {
     const room = audit.rooms.find((r) => r.id === parts[1]);
-    const q = questionById(parts[2]);
-    return { title: q?.text ?? parts[2], where: room ? roomName(room) : parts[1], questionId: parts[2] };
+    return { title: find(parts[2])?.text ?? parts[2], where: room ? roomName(room) : parts[1], questionId: parts[2] };
   }
   return { title: key, where: "" };
 }
@@ -95,13 +107,14 @@ export function describeKey(audit: Audit, key: string): { title: string; where: 
 /* Completion rules                                                     */
 /* ------------------------------------------------------------------ */
 
-/**
- * ASSUMPTION: every answer needs its photo, except N/A. The sheets do not mark
- * photos as required, so this pilot treats one photo per question as the default.
- */
+/** A photo is required only for Fail and Partial. Pass and N/A need no photo. */
+export function photoRequired(result?: Result): boolean {
+  return result === "fail" || result === "partial";
+}
+
 export function isComplete(a?: Answer): boolean {
   if (!a?.result) return false;
-  return a.result === "na" || Boolean(a.photoId);
+  return !photoRequired(a.result) || Boolean(a.photoId);
 }
 
 export function closingComplete(audit: Audit): boolean {
@@ -109,25 +122,33 @@ export function closingComplete(audit: Audit): boolean {
   return Boolean(c.photoId && c.signatureId && c.managerName.trim());
 }
 
-export function progress(audit: Audit, property: Property) {
-  const items = allItems(audit, property);
+export function roomsEntered(audit: Audit): boolean {
+  return audit.bedroomsTotal !== null && audit.bathroomsTotal !== null;
+}
+
+export function progress(audit: Audit, property: Property, questions: Question[]) {
+  const items = allItems(audit, property, questions);
   const done = items.filter((i) => isComplete(audit.answers[i.key])).length;
   const closing = closingComplete(audit) ? 1 : 0;
   return { done: done + closing, total: items.length + 1, items: items.length, answered: done };
 }
 
-export function submitBlockers(audit: Audit, property: Property): string[] {
+export function submitBlockers(audit: Audit, property: Property, questions: Question[]): string[] {
   const blockers: string[] = [];
-  if (!audit.roomsConfirmedAt) blockers.push("Confirm the sampled rooms.");
-  const props = propertyItems(audit, property);
-  const missingProps = props.filter((i) => !isComplete(audit.answers[i.key])).length;
-  if (missingProps) blockers.push(`${missingProps} property question${missingProps > 1 ? "s" : ""} need an answer and photo.`);
+  if (!roomsEntered(audit)) blockers.push("Enter the number of bedrooms and bathrooms.");
+  else if (!audit.roomsConfirmedAt) blockers.push("Confirm the sampled rooms.");
+  const props = propertyItems(property, questions);
+  const missingProps = props.filter((i) => !audit.answers[i.key]?.result).length;
+  if (missingProps) blockers.push(`${missingProps} property question${missingProps > 1 ? "s" : ""} left.`);
   if (audit.roomsConfirmedAt) {
     for (const room of audit.rooms) {
-      const missing = itemsForRoom(audit, property, room).filter((i) => !isComplete(audit.answers[i.key])).length;
+      const missing = itemsForRoom(property, questions, room).filter((i) => !audit.answers[i.key]?.result).length;
       if (missing) blockers.push(`${roomName(room)}: ${missing} question${missing > 1 ? "s" : ""} left.`);
     }
   }
+  const keys = new Set(allItems(audit, property, questions).map((i) => i.key));
+  const needPhoto = Object.entries(audit.answers).filter(([k, a]) => keys.has(k) && photoRequired(a.result) && !a.photoId).length;
+  if (needPhoto) blockers.push(`${needPhoto} Fail or Partial answer${needPhoto > 1 ? "s need" : " needs"} a photo.`);
   if (!audit.closing.photoId) blockers.push("Take the closing property photo.");
   if (!audit.closing.managerName.trim()) blockers.push("Enter the property manager’s name.");
   if (!audit.closing.signatureId) blockers.push("Get the manager’s signature.");
@@ -143,11 +164,33 @@ export function lastRejection(audit: Audit) {
   return r && r.decision === "rejected" ? r : undefined;
 }
 
-/** A flagged item is fixed once the auditor re-selects the answer and takes a new photo. */
+const after = (t: string | undefined, since: string) => Boolean(t && t > since);
+
+/**
+ * A marked item is fixed once the auditor selects the answer again after the rejection.
+ * If the new answer is Fail or Partial, the photo must also be retaken.
+ */
 export function isReworkFixed(audit: Audit, key: string): boolean {
-  if (key === CLOSING_PHOTO) return Boolean(audit.closing.photoId);
-  if (key === CLOSING_SIGNATURE) return Boolean(audit.closing.signatureId && audit.closing.managerName.trim());
-  return isComplete(audit.answers[key]);
+  const since = lastRejection(audit)?.at ?? "";
+  if (key === CLOSING_PHOTO) return after(audit.closing.photoAt, since);
+  if (key === CLOSING_SIGNATURE) return after(audit.closing.signatureAt, since) && Boolean(audit.closing.managerName.trim());
+  const a = audit.answers[key];
+  if (!a?.result || !after(a.resultAt, since)) return false;
+  return !photoRequired(a.result) || after(a.photoAt, since);
+}
+
+/** The answer as the rework screen should show it: only what was redone after the rejection. */
+export function reworkView(audit: Audit, key: string): Answer | undefined {
+  const since = lastRejection(audit)?.at ?? "";
+  const a = audit.answers[key];
+  if (!a) return undefined;
+  return {
+    updatedAt: a.updatedAt,
+    result: after(a.resultAt, since) ? a.result : undefined,
+    resultAt: a.resultAt,
+    photoId: after(a.photoAt, since) ? a.photoId : undefined,
+    photoAt: a.photoAt,
+  };
 }
 
 export function reworkRemaining(audit: Audit): number {

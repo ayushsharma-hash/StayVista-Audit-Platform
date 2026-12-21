@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { Lightbox, Photo } from "@/components/photo";
 import { Shell } from "@/components/shell";
 import { Button, Card, Icon, Notice, ResultPill, StatusBadge, cx, formatDate } from "@/components/ui";
-import { CLOSING_PHOTO, CLOSING_SIGNATURE, itemsForRoom, propertyItems, roomName, tally, allItems, type Item } from "@/lib/audit";
+import { CLOSING_PHOTO, CLOSING_SIGNATURE, bySection, itemsForRoom, propertyItems, roomName, tally, allItems, type Item } from "@/lib/audit";
 import { qcAccept, qcReject } from "@/lib/actions";
 import { useStore } from "@/lib/store";
 import type { Audit, Property } from "@/lib/types";
@@ -35,7 +35,8 @@ function Review() {
 type Filter = "all" | "issues" | "reworked";
 
 function ReviewBody({ audit, property }: { audit: Audit; property: Property }) {
-  const { user, me, update } = useStore();
+  const { user, me, update, questionsFor } = useStore();
+  const qs = questionsFor(audit);
   const router = useRouter();
   const canDecide = audit.status === "qc_pending";
   const [flagged, setFlagged] = useState<string[]>([]);
@@ -46,7 +47,7 @@ function ReviewBody({ audit, property }: { audit: Audit; property: Property }) {
 
   const prevRejection = [...audit.qcRounds].reverse().find((r) => r.decision === "rejected");
   const reworked = new Set(canDecide && prevRejection ? prevRejection.flagged : []);
-  const items = useMemo(() => allItems(audit, property), [audit, property]);
+  const items = useMemo(() => allItems(audit, property, qs), [audit, property, qs]);
   const t = tally(audit, items);
   const back = me?.role === "admin" ? "/admin/qc" : "/qc";
 
@@ -81,8 +82,8 @@ function ReviewBody({ audit, property }: { audit: Audit; property: Property }) {
   };
 
   const groups: { title: string; sub?: string; items: Item[] }[] = [
-    { title: "Property", sub: "Answered once", items: propertyItems(audit, property) },
-    ...audit.rooms.map((r) => ({ title: roomName(r), sub: r.note || undefined, items: itemsForRoom(audit, property, r) })),
+    ...bySection(propertyItems(property, qs)).map((g) => ({ title: g.section.replace(/^\d+\.\s*/, ""), sub: "Property", items: g.items })),
+    ...audit.rooms.map((r) => ({ title: roomName(r), sub: r.note || undefined, items: itemsForRoom(property, qs, r) })),
   ];
 
   return (
@@ -116,12 +117,10 @@ function ReviewBody({ audit, property }: { audit: Audit; property: Property }) {
             <Meta
               label="Bedrooms"
               value={`${audit.rooms.filter((r) => r.kind === "bedroom").length} of ${audit.bedroomsTotal} checked`}
-              sub={audit.bedroomsTotal !== property.bedrooms ? `Record says ${property.bedrooms}` : undefined}
             />
             <Meta
               label="Bathrooms"
               value={`${audit.rooms.filter((r) => r.kind === "bathroom").length} of ${audit.bathroomsTotal} checked`}
-              sub={audit.bathroomsTotal !== property.bathrooms ? `Record says ${property.bathrooms}` : undefined}
             />
             <Meta label="Results" value={`${t.pass} pass · ${t.partial} partial`} sub={`${t.fail} fail · ${t.na} N/A`} subTone="muted" />
             <Meta label="Manager" value={audit.closing.managerName || "—"} />
@@ -173,6 +172,7 @@ function ReviewBody({ audit, property }: { audit: Audit; property: Property }) {
                             <span className="rounded-md bg-sand px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink">{it.question.id}</span>
                             <ResultPill result={a?.result} />
                             {it.question.criticality === "Critical" && <span className="text-xs font-semibold text-fail">Critical</span>}
+                            {it.question.parked && <span className="rounded-full bg-partial-soft px-2 py-0.5 text-xs font-semibold text-partial">Parked</span>}
                             {reworked.has(it.key) && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand">Reworked</span>}
                           </div>
                           <p className="mt-1.5 text-[14px] leading-snug text-ink">{it.question.text}</p>

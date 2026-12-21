@@ -7,6 +7,7 @@ import { Lightbox, Photo } from "@/components/photo";
 import { Brand, Shell } from "@/components/shell";
 import { Button, Card, Icon, Notice, ResultPill, cx, formatDate } from "@/components/ui";
 import { RESULT_LABEL, RESULTS, allItems, itemsForRoom, propertyItems, roomName, tally, type Item, type Tally } from "@/lib/audit";
+import { checklistFor, MODE_LABEL } from "@/lib/checklist";
 import { useStore } from "@/lib/store";
 import { isReportAvailable, STATUS_LABEL } from "@/lib/status";
 import type { Audit, Property } from "@/lib/types";
@@ -51,11 +52,13 @@ function TallyRow({ t, className }: { t: Tally; className?: string }) {
 }
 
 function ReportBody({ audit, property }: { audit: Audit; property: Property }) {
-  const { user } = useStore();
+  const { user, state, questionsFor } = useStore();
+  const qs = questionsFor(audit);
+  const cl = checklistFor(state, audit);
   const [open, setOpen] = useState<{ id: string; caption: string } | null>(null);
-  const all = allItems(audit, property);
+  const all = allItems(audit, property, qs);
   const overall = tally(audit, all);
-  const propItems = propertyItems(audit, property);
+  const propItems = propertyItems(property, qs);
   const propTally = tally(audit, propItems);
   const findings = all.filter((i) => ["fail", "partial"].includes(audit.answers[i.key]?.result ?? ""));
   const accepted = audit.qcRounds[audit.qcRounds.length - 1];
@@ -79,7 +82,7 @@ function ReportBody({ audit, property }: { audit: Audit; property: Property }) {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <Brand />
-              <p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-brand">Live property audit · {audit.cycle}</p>
+              <p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-brand">{MODE_LABEL[audit.mode]} property audit · {audit.cycle}</p>
               <h1 className="mt-1 font-serif text-[32px] leading-tight text-ink">{property.name}</h1>
               <p className="mt-1 text-muted">
                 {property.code} · {property.type === "villa" ? "Villa" : "Resort"} · {property.locality}, {property.city}
@@ -96,10 +99,11 @@ function ReportBody({ audit, property }: { audit: Audit; property: Property }) {
             <Info label="Auditor" value={user(audit.auditorId)?.name ?? "—"} />
             <Info label="QC reviewer" value={user(accepted?.reviewerId)?.name ?? "—"} />
             <Info label="QC rounds" value={`${audit.qcRounds.length} (${rejections} sent back)`} />
+            <Info label="Checklist" value={cl ? `${MODE_LABEL[cl.mode]} v${cl.version}` : "—"} />
             <Info label="On site" value={formatDate(audit.startedAt, true)} />
             <Info label="Submitted" value={formatDate(audit.submittedAt, true)} />
             <Info label="Location" value={audit.gps ? `${audit.gps.lat.toFixed(4)}, ${audit.gps.lng.toFixed(4)}` : "Not recorded"} />
-            <Info label="Rooms sampled" value={`${audit.rooms.filter((r) => r.kind === "bedroom").length}/${audit.bedroomsTotal} bed · ${audit.rooms.filter((r) => r.kind === "bathroom").length}/${audit.bathroomsTotal} bath`} />
+            <Info label="Rooms sampled" value={`${audit.rooms.filter((r) => r.kind === "bedroom").length}/${audit.bedroomsTotal ?? 0} bed · ${audit.rooms.filter((r) => r.kind === "bathroom").length}/${audit.bathroomsTotal ?? 0} bath`} />
           </dl>
         </Card>
 
@@ -140,7 +144,7 @@ function ReportBody({ audit, property }: { audit: Audit; property: Property }) {
         </Section>
 
         {audit.rooms.map((room) => {
-          const items = itemsForRoom(audit, property, room);
+          const items = itemsForRoom(property, qs, room);
           return (
             <Section key={room.id} title={roomName(room)} sub={room.note || (room.kind === "bedroom" ? "Sampled bedroom" : "Sampled bathroom")} t={tally(audit, items)}>
               <ItemList audit={audit} items={items} onOpen={(id, c) => setOpen({ id, caption: c })} />

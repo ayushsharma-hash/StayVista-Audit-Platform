@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { signIn } from "@/lib/actions";
 import { useStore } from "@/lib/store";
 import type { Role } from "@/lib/types";
 import { cx } from "./ui";
@@ -35,7 +34,7 @@ export function Brand({ className }: { className?: string }) {
 
 /** Page frame with the role's navigation. Redirects anyone without the right role. */
 export function Shell({ roles, children, wide = true }: { roles: Role[]; children: ReactNode; wide?: boolean }) {
-  const { ready, me, update } = useStore();
+  const { ready, me, signOut, backend, syncError, saving } = useStore();
   const router = useRouter();
   const pathname = usePathname();
   const allowed = Boolean(me && roles.includes(me.role));
@@ -83,13 +82,13 @@ export function Shell({ roles, children, wide = true }: { roles: Role[]; childre
             </div>
             <button
               type="button"
-              onClick={() => {
-                update((s) => signIn(s, null));
+              onClick={async () => {
+                await signOut();
                 router.push("/");
               }}
               className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-medium text-ink hover:border-ink/30"
             >
-              Switch user
+              {backend === "supabase" ? "Sign out" : "Switch user"}
             </button>
           </div>
         </div>
@@ -110,6 +109,13 @@ export function Shell({ roles, children, wide = true }: { roles: Role[]; childre
           </nav>
         )}
       </header>
+      {(syncError || saving) && (
+        <div className={cx("print:hidden", syncError ? "bg-fail-soft" : "bg-sand")}>
+          <p className={cx("mx-auto px-4 py-2 text-sm sm:px-6", wide ? "max-w-6xl" : "max-w-3xl", syncError ? "text-fail" : "text-muted")}>
+            {syncError ?? "Saving…"}
+          </p>
+        </div>
+      )}
       <main className={cx("mx-auto px-4 pb-28 pt-6 sm:px-6 sm:pt-8", wide ? "max-w-6xl" : "max-w-3xl")}>{children}</main>
     </div>
   );

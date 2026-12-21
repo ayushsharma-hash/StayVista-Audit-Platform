@@ -8,7 +8,7 @@ import { Lightbox, Photo } from "@/components/photo";
 import { QuestionCard } from "@/components/question-card";
 import { Shell } from "@/components/shell";
 import { Button, Icon, Notice, ProgressBar, ResultPill, StatusBadge, formatDate } from "@/components/ui";
-import { CLOSING_PHOTO, CLOSING_SIGNATURE, isReworkFixed, lastRejection, propertyItems, roomItems, type Item } from "@/lib/audit";
+import { CLOSING_PHOTO, CLOSING_SIGNATURE, isReworkFixed, lastRejection, photoRequired, propertyItems, reworkView, roomItems, type Item } from "@/lib/audit";
 import { setAnswer, submitAudit } from "@/lib/actions";
 import { useStore } from "@/lib/store";
 
@@ -22,7 +22,7 @@ export default function ReworkPage() {
 
 function Rework() {
   const { id } = useParams<{ id: string }>();
-  const { audit: getAudit, property: getProperty, user, me, update } = useStore();
+  const { audit: getAudit, property: getProperty, user, me, update, questionsFor } = useStore();
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
   const audit = getAudit(id);
@@ -48,7 +48,8 @@ function Rework() {
   }
 
   const rejection = lastRejection(audit);
-  const all: Item[] = [...propertyItems(audit, property), ...roomItems(audit, property)];
+  const qs = questionsFor(audit);
+  const all: Item[] = [...propertyItems(property, qs), ...roomItems(audit, property, qs)];
   const flaggedItems = all.filter((i) => audit.reworkItems.includes(i.key));
   const closingPhoto = audit.reworkItems.includes(CLOSING_PHOTO);
   const closingSig = audit.reworkItems.includes(CLOSING_SIGNATURE);
@@ -84,7 +85,7 @@ function Rework() {
           </p>
           <p className="mt-2 text-[15px] leading-relaxed text-ink">{rejection.reason}</p>
           <p className="mt-3 text-sm text-muted">
-            Only the {total} item{total === 1 ? "" : "s"} below need{total === 1 ? "s" : ""} work. Retake the photo and re-select the answer for each. Everything else stays as you submitted it.
+            Only the {total} item{total === 1 ? "" : "s"} below need{total === 1 ? "s" : ""} work. Check each again and re-select the answer. Fail and Partial need a new photo. Everything else stays as you submitted it.
           </p>
         </div>
       )}
@@ -107,11 +108,15 @@ function Rework() {
             <section key={item.key}>
               <div className="mb-2 flex items-center justify-between">
                 <p className="text-sm font-semibold text-ink">{item.room ? `${item.room.kind === "bedroom" ? "Bedroom" : "Bathroom"} ${item.room.number}` : "Property"}</p>
-                {done ? <span className="text-xs font-semibold text-pass">Fixed</span> : <span className="text-xs font-semibold text-fail">Needs a new photo and answer</span>}
+                {done ? <span className="text-xs font-semibold text-pass">Fixed</span> : <span className="text-xs font-semibold text-fail">Re-select the answer</span>}
               </div>
               {before && (
                 <div className="mb-2 flex items-center gap-3 rounded-xl bg-white/70 px-3 py-2">
-                  <Photo id={before.photoId} alt="Photo QC rejected" className="h-12 w-16 shrink-0 opacity-80" onOpen={setOpen} />
+                  {before.photoId ? (
+                    <Photo id={before.photoId} alt="Photo QC rejected" className="h-12 w-16 shrink-0 opacity-80" onOpen={setOpen} />
+                  ) : (
+                    <span className="flex h-12 w-16 shrink-0 items-center justify-center rounded-xl bg-sand text-[10px] text-muted">{photoRequired(before.result) ? "No photo" : "No photo needed"}</span>
+                  )}
                   <div className="text-xs text-muted">
                     <p className="font-medium text-ink">What QC saw</p>
                     <p className="mt-0.5">
@@ -121,8 +126,9 @@ function Rework() {
                 </div>
               )}
               <QuestionCard
+                auditId={audit.id}
                 item={item}
-                answer={audit.answers[item.key]}
+                answer={reworkView(audit, item.key)}
                 highlight={!done}
                 onResult={(r) => update((s) => setAnswer(s, audit.id, item.key, { result: r }))}
                 onPhoto={(pid) => update((s) => setAnswer(s, audit.id, item.key, { photoId: pid }))}

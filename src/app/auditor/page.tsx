@@ -50,10 +50,10 @@ function MyAudits() {
 }
 
 function AuditRow({ audit }: { audit: Audit }) {
-  const { property } = useStore();
+  const { property, questionsFor } = useStore();
   const p = property(audit.propertyId);
   if (!p) return null;
-  const prog = progress(audit, p);
+  const prog = progress(audit, p, questionsFor(audit));
   const locked = audit.status === "qc_pending" || audit.status === "completed";
   const href = audit.status === "rework" ? `/auditor/audits/${audit.id}/rework` : `/auditor/audits/${audit.id}`;
   const remaining = reworkRemaining(audit);

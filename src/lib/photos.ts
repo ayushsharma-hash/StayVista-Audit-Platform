@@ -1,10 +1,13 @@
 "use client";
 
+import { isSupabaseConfigured, PHOTO_BUCKET, supabase } from "./supabase";
+
 /**
- * Photo handling for the pilot.
+ * Photo handling.
  * Photos are resized on the device before saving (long edge 1280 px, JPEG ~0.72),
- * which keeps each one around 150–300 KB. They are stored in this browser's IndexedDB.
- * The same compressed blob is what will be uploaded once Supabase storage is wired in.
+ * which keeps each one around 150–300 KB, so uploads stay quick on site.
+ * Demo: stored in this browser's IndexedDB. Supabase: uploaded to the private
+ * "stayvista-photos" bucket under the audit's folder, and the ID becomes "sb:<path>".
  */
 
 const DB = "stayvista-pilot-photos";
@@ -71,8 +74,34 @@ async function decode(file: Blob): Promise<{ source: CanvasImageSource; width: n
   }
 }
 
+/** Stores an already-encoded image for an audit. Returns its photo ID. */
+export async function storeImage(blob: Blob, auditId: string, prefix: "ph" | "sig"): Promise<string> {
+  const id = newPhotoId(prefix);
+  if (isSupabaseConfigured()) {
+    const ext = blob.type === "image/png" ? "png" : "jpg";
+    const path = `${auditId}/${id}.${ext}`;
+    const { error } = await supabase().storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: blob.type, upsert: false });
+    if (error) throw new Error(error.message);
+    return `sb:${path}`;
+  }
+  await putPhoto(id, blob);
+  return id;
+}
+
+const signed = new Map<string, { url: string; until: number }>();
+
+/** Short-lived link for a stored Supabase photo. */
+export async function remotePhotoUrl(id: string): Promise<string | undefined> {
+  const hit = signed.get(id);
+  if (hit && hit.until > Date.now()) return hit.url;
+  const { data, error } = await supabase().storage.from(PHOTO_BUCKET).createSignedUrl(id.slice(3), 3600);
+  if (error || !data) return undefined;
+  signed.set(id, { url: data.signedUrl, until: Date.now() + 50 * 60 * 1000 });
+  return data.signedUrl;
+}
+
 /** Resize and compress, then store. Returns the new photo ID. */
-export async function savePhotoFromFile(file: Blob): Promise<string> {
+export async function savePhotoFromFile(file: Blob, auditId: string): Promise<string> {
   const { source, width, height } = await decode(file);
   const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
   const w = Math.round(width * scale);
@@ -86,9 +115,7 @@ export async function savePhotoFromFile(file: Blob): Promise<string> {
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not encode photo"))), "image/jpeg", QUALITY),
   );
-  const id = newPhotoId();
-  await putPhoto(id, blob);
-  return id;
+  return storeImage(blob, auditId, "ph");
 }
 
 /* ---------- Placeholders for seeded sample records ---------- */

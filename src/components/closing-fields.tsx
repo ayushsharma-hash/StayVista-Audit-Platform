@@ -18,7 +18,7 @@ export function ClosingFields({ audit, allowPhoto = true, allowSignature = true 
           <h3 className="font-medium text-ink">Closing property photo</h3>
           <p className="mt-0.5 text-sm text-muted">One wide photo of the property as you leave.</p>
           <div className="mt-3">
-            <PhotoSlot photoId={audit.closing.photoId} onChange={(id) => update((s) => setClosing(s, audit.id, { photoId: id }))} label="Take photo" required={!audit.closing.photoId} />
+            <PhotoSlot auditId={audit.id} photoId={audit.closing.photoId} onChange={(id) => update((s) => setClosing(s, audit.id, { photoId: id }))} label="Take photo" required={!audit.closing.photoId} />
           </div>
         </Card>
       )}
@@ -45,6 +45,7 @@ export function ClosingFields({ audit, allowPhoto = true, allowSignature = true 
               </div>
             ) : (
               <SignaturePad
+                auditId={audit.id}
                 onSave={(id) => {
                   update((s) => setClosing(s, audit.id, { signatureId: id }));
                   setResign(false);

@@ -16,7 +16,7 @@ export default function AdminDashboardPage() {
 }
 
 function Dashboard() {
-  const { state, property, user, reset } = useStore();
+  const { state, property, user, reset, backend } = useStore();
   const audits = state.audits;
   const total = audits.length;
   const buckets = { not_allocated: 0, in_field: 0, qc_pending: 0, completed: 0 };
@@ -133,12 +133,12 @@ function Dashboard() {
         </div>
       </div>
 
-      <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-xs text-muted">
+      {backend === "demo" && <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-xs text-muted">
         <span>Pilot data is stored in this browser only.</span>
         <button type="button" onClick={() => reset()} className="inline-flex items-center gap-1 font-medium text-brand hover:underline">
           <Icon name="refresh" className="h-3.5 w-3.5" /> Reset sample data
         </button>
-      </div>
+      </div>}
     </>
   );
 }

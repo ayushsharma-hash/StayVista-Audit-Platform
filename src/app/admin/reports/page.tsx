@@ -7,7 +7,7 @@ import { allItems, tally } from "@/lib/audit";
 import { useStore } from "@/lib/store";
 
 export default function ReportsPage() {
-  const { state, property, user } = useStore();
+  const { state, property, user, questionsFor } = useStore();
   const approved = state.audits.filter((a) => a.status === "completed").sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
   const waiting = state.audits.filter((a) => a.status !== "completed").length;
 
@@ -21,7 +21,7 @@ export default function ReportsPage() {
           {approved.map((a) => {
             const p = property(a.propertyId);
             if (!p) return null;
-            const t = tally(a, allItems(a, p));
+            const t = tally(a, allItems(a, p, questionsFor(a)));
             return (
               <Link key={a.id} href={`/admin/reports/${a.id}`}>
                 <Card className="p-5 transition hover:border-brand/40">

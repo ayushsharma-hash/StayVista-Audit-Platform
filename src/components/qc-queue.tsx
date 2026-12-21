@@ -16,7 +16,7 @@ const TABS: { id: Tab; label: string; status: Audit["status"] }[] = [
 ];
 
 export function QcQueue({ adminView = false }: { adminView?: boolean }) {
-  const { state, me, property, user, update } = useStore();
+  const { state, me, property, user, update, questionsFor } = useStore();
   const [tab, setTab] = useState<Tab>("pending");
   const qcUsers = state.users.filter((u) => u.role === "qc");
   const scoped = state.audits.filter((a) => adminView || a.qcId === me?.id);
@@ -51,7 +51,7 @@ export function QcQueue({ adminView = false }: { adminView?: boolean }) {
           {list.map((a) => {
             const p = property(a.propertyId);
             if (!p) return null;
-            const t = tally(a, allItems(a, p));
+            const t = tally(a, allItems(a, p, questionsFor(a)));
             const lastRound = a.qcRounds[a.qcRounds.length - 1];
             return (
               <Card key={a.id} className="p-4 sm:p-5">
