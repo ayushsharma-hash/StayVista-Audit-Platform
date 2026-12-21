@@ -1,0 +1,18 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# env files: keys stay local, never committed
+.env
+.env.local
+.env*.local
+
+# misc
+.DS_Store
+npm-debug.log*
+coverage/
