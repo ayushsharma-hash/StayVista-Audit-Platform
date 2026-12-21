@@ -391,3 +391,9 @@ create policy photos_upload on storage.objects for insert to authenticated
         and a.status in ('in_progress', 'rework')
     )
   );
+
+-- New Supabase projects do not grant table access to signed-in users.
+-- These grants let the app reach the tables; the policies above still decide who can see each row.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
