@@ -5,7 +5,7 @@ import { useState } from "react";
 import { allItems, tally } from "@/lib/audit";
 import { assignQc } from "@/lib/actions";
 import { useStore } from "@/lib/store";
-import type { Audit } from "@/lib/types";
+import { propertyTypeLabel, type Audit } from "@/lib/types";
 import { Card, EmptyState, Icon, StatusBadge, cx, formatDate } from "./ui";
 
 type Tab = "pending" | "rework" | "accepted";
@@ -62,7 +62,7 @@ export function QcQueue({ adminView = false }: { adminView?: boolean }) {
                       <StatusBadge status={a.status} />
                     </div>
                     <p className="mt-0.5 text-sm text-muted">
-                      {a.code} · {p.type === "villa" ? "Villa" : "Resort"} · {a.cycle} · Auditor {user(a.auditorId)?.name ?? "—"}
+                      {a.code} · {propertyTypeLabel(p.type)} · {a.cycle} · Auditor {user(a.auditorId)?.name ?? "—"}
                     </p>
                     <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                       <span>Submitted {formatDate(a.submittedAt, true)}</span>

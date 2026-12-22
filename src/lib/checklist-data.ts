@@ -5,7 +5,7 @@
 // Live: the 48 mystery-only rows are excluded. MA-048 and MA-135 are duplicates of MA-046 and
 // MA-133 and are left out; MA-046 and MA-133 are kept.
 // Pre-live: every row is loaded. PL-094 is asked for the property and each sampled bedroom,
-// PL-130 per sampled bedroom, and PL-116 once per property (parked, see README).
+// PL-130 per sampled bedroom, and PL-116 in every bedroom.
 import type { Question } from "./types";
 
 export const LIVE_V1: Question[] = [
@@ -330,7 +330,7 @@ export const PRELIVE_V1: Question[] = [
   {"id": "PL-227", "section": "17. Final Go-Live & Handover", "text": "Are opening stock, linen, amenities, food, chemicals and consumables physically counted and signed off?", "applicability": "All", "criticality": "Standard", "scope": "property", "sheetScope": "GENERAL / PROPERTY LEVEL"},
   {"id": "PL-228", "section": "17. Final Go-Live & Handover", "text": "Are handover documents, asset register, warranties, AMCs, manuals and utility details transferred?", "applicability": "All", "criticality": "Standard", "scope": "property", "sheetScope": "GENERAL / PROPERTY LEVEL"},
   {"id": "PL-229", "section": "17. Final Go-Live & Handover", "text": "Has the go-live decision been documented with sign-off from Operations, Safety/Compliance and relevant functional owners?", "applicability": "All", "criticality": "Standard", "scope": "property", "sheetScope": "GENERAL / PROPERTY LEVEL"},
-  {"id": "PL-116", "section": "10. Guest Rooms, Villas & Unit Readiness", "text": "Is every sellable room/unit physically inspected and signed off before being marked ready?", "applicability": "All", "criticality": "Standard", "scope": "property", "sheetScope": "ROOM COVERAGE / 100% SIGN-OFF", "parked": "Parked: the sheet asks for every sellable room to be signed off. The app keeps 50% sampling and asks this once per property until the client decides."},
+  {"id": "PL-116", "section": "10. Guest Rooms, Villas & Unit Readiness", "text": "Is every sellable room/unit physically inspected and signed off before being marked ready?", "applicability": "All", "criticality": "Standard", "scope": "bedroom", "sheetScope": "ROOM COVERAGE / 100% SIGN-OFF"},
   {"id": "PL-117", "section": "10. Guest Rooms, Villas & Unit Readiness", "text": "Are beds, mattresses, protectors, pillows and bed linen clean, intact and presented to standard?", "applicability": "All", "criticality": "Standard", "scope": "bedroom", "sheetScope": "BEDROOM – PER SAMPLED ROOM"},
   {"id": "PL-118", "section": "10. Guest Rooms, Villas & Unit Readiness", "text": "Are bathroom fixtures, sanitaryware, taps, shower, flush, drains and exhaust functioning without leaks?", "applicability": "All", "criticality": "Critical", "scope": "bathroom", "sheetScope": "BATHROOM – PER SAMPLED ROOM"},
   {"id": "PL-119", "section": "10. Guest Rooms, Villas & Unit Readiness", "text": "Are hot and cold water availability, pressure and temperature verified at all guest bathrooms?", "applicability": "All", "criticality": "Standard", "scope": "bathroom", "sheetScope": "BATHROOM – PER SAMPLED ROOM"},

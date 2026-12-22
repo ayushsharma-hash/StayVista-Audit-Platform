@@ -53,9 +53,6 @@ function prelivScope(h: string): QuestionScope | null {
   return null;
 }
 
-export const PL116_PARKED =
-  "Parked: the sheet asks for every sellable room to be signed off. The app keeps 50% sampling and asks this once per property until the client decides.";
-
 function parseSheet(sheet: SheetRows, mode: AuditMode): SheetResult {
   const res: SheetResult = {
     sheet: sheet.name,
@@ -147,10 +144,9 @@ function parseSheet(sheet: SheetRows, mode: AuditMode): SheetResult {
     }
     seenText.set(textKey, id);
 
-    const q: Question = { id, section, text, applicability, criticality: criticality as Question["criticality"], scope, sheetScope: scopeH };
-    if (id === "PL-116") q.parked = PL116_PARKED;
+    const q: Question = { id, section, text, applicability, criticality: criticality as Question["criticality"], scope: id === "PL-116" ? "bedroom" : scope, sheetScope: scopeH };
     res.questions.push(q);
-    res.counts[scope] += 1;
+    res.counts[q.scope] += 1;
   });
 
   if (!res.questions.length && !res.errors.length) res.errors.push({ row: 0, message: "No questions found in this sheet." });

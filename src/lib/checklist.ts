@@ -29,11 +29,22 @@ export const MODE_LABEL: Record<AuditMode, string> = { live: "Live", prelive: "P
 
 /** The newest version for a mode. New audits use it; existing audits keep their own. */
 export function activeChecklist(checklists: ChecklistVersion[], mode: AuditMode): ChecklistVersion | undefined {
-  return checklists.filter((c) => c.mode === mode).sort((a, b) => b.version - a.version)[0];
+  const version = checklists.filter((c) => c.mode === mode).sort((a, b) => b.version - a.version)[0];
+  if (!version) return undefined;
+  return { ...version, questions: version.questions.map(normalizeQuestion) };
 }
 
 export function checklistFor(state: Pick<AppState, "checklists">, audit: Pick<Audit, "checklistVersionId">): ChecklistVersion | undefined {
-  return state.checklists.find((c) => c.id === audit.checklistVersionId);
+  const version = state.checklists.find((c) => c.id === audit.checklistVersionId);
+  if (!version) return undefined;
+  return { ...version, questions: version.questions.map(normalizeQuestion) };
+}
+
+/** PL-116 asks for every sellable room, so it is answered in each bedroom, not once for the property. */
+export function normalizeQuestion(q: Question): Question {
+  if (q.id !== "PL-116") return q;
+  const { parked: _parked, ...rest } = q;
+  return { ...rest, scope: "bedroom" };
 }
 
 /** Applicability from the sheet, matched against the property type. */
@@ -44,7 +55,8 @@ export function appliesTo(applicability: string, type: PropertyType): boolean {
     .map((p) => p.trim());
   if (parts.includes("all")) return true;
   if (type === "villa") return parts.includes("villa");
-  return parts.includes("resort") || parts.includes("residency");
+  if (type === "residency") return parts.includes("residency");
+  return parts.includes("resort");
 }
 
 export function isPropertyScope(q: Question): boolean {
@@ -73,7 +85,7 @@ export const SHEET_SUMMARY = {
       "Every row is loaded and follows its column H scope.",
       "PL-094 (Wi-Fi) is asked for the property and again in each sampled bedroom.",
       "PL-130 (balconies) is asked in each sampled bedroom.",
-      "PL-116 asks for every sellable room to be signed off. It is parked: asked once per property, and sampling stays at 50%.",
+      "PL-116 asks for every sellable room to be signed off, so it is answered in every bedroom. Other room questions stay on the 50% sample.",
       "Counted this way the sheet matches the PDF: 213 general and 16 room-related rows.",
     ],
   },

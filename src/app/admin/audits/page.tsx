@@ -9,7 +9,7 @@ import { addProperty, allocate, createAudit, unallocate } from "@/lib/actions";
 import { activeChecklist, checklistFor, MODE_LABEL } from "@/lib/checklist";
 import { useStore } from "@/lib/store";
 import { AUDIT_STATUSES, STATUS_LABEL, type AuditStatus } from "@/lib/status";
-import type { Audit, AuditMode, PropertyType } from "@/lib/types";
+import { propertyTypeLabel, type Audit, type AuditMode, type PropertyType } from "@/lib/types";
 
 export default function AdminAuditsPage() {
   return (
@@ -56,7 +56,7 @@ function Audits() {
       <PageHeader
         eyebrow="Admin"
         title="Audits"
-        description="Add a property, create an audit for it, then allocate that audit to an auditor."
+        description="Add a property, create an audit, and allocate it. The auditor enters the bedroom and bathroom counts and answers the checklist."
         actions={
           <>
             <Button variant="secondary" onClick={() => setAdding((v) => !v)}>
@@ -79,6 +79,7 @@ function Audits() {
             <Field label="Type">
               <select className={inputClass} value={type} onChange={(e) => setType(e.target.value as PropertyType)}>
                 <option value="villa">Villa</option>
+                <option value="residency">Residency</option>
                 <option value="resort">Resort</option>
               </select>
             </Field>
@@ -127,7 +128,7 @@ function Audits() {
               {p.name} <span className="font-normal text-muted">· {p.code}</span>
             </p>
             <p className="text-sm text-muted">
-              {p.type === "villa" ? "Villa" : "Resort"} · {p.locality}, {p.city} · {p.managerName}
+              {propertyTypeLabel(p.type)} · {p.locality}, {p.city} · {p.managerName}
             </p>
           </div>
         ))}
@@ -202,6 +203,7 @@ function AuditLine({ audit }: { audit: Audit }) {
   const [pick, setPick] = useState(audit.auditorId ?? auditors[0]?.id ?? "");
   if (!p) return null;
   const prog = progress(audit, p, questionsFor(audit));
+  const canAllocate = auditors.some((u) => u.id === pick);
 
   return (
     <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-6 sm:px-5">
@@ -211,7 +213,7 @@ function AuditLine({ audit }: { audit: Audit }) {
           <StatusBadge status={audit.status} />
         </div>
         <p className="mt-0.5 text-sm text-muted">
-          {audit.code} · {p.type === "villa" ? "Villa" : "Resort"} · {MODE_LABEL[audit.mode]} · {audit.cycle} · Checklist v{checklistFor(state, audit)?.version ?? "?"}
+          {audit.code} · {propertyTypeLabel(p.type)} · {MODE_LABEL[audit.mode]} · {audit.cycle} · Checklist v{checklistFor(state, audit)?.version ?? "?"}
         </p>
       </div>
 
@@ -231,14 +233,24 @@ function AuditLine({ audit }: { audit: Audit }) {
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
         {audit.status === "created" || audit.status === "allocated" ? (
           <>
-            <select aria-label="Auditor" value={pick} onChange={(e) => setPick(e.target.value)} className="h-10 rounded-xl border border-line bg-white px-3 text-sm text-ink">
-              {auditors.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
-            <Button size="sm" className="h-10" disabled={audit.status === "allocated" && pick === audit.auditorId} onClick={() => me && update((s) => allocate(s, audit.id, pick, me.id))}>
+            {auditors.length === 0 ? (
+              <p className="text-sm text-muted">
+                Add an auditor on{" "}
+                <Link href="/admin/users" className="font-medium text-brand">
+                  Users
+                </Link>{" "}
+                before allocating.
+              </p>
+            ) : (
+              <select aria-label="Auditor" value={pick} onChange={(e) => setPick(e.target.value)} className="h-10 rounded-xl border border-line bg-white px-3 text-sm text-ink">
+                {auditors.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Button size="sm" className="h-10" disabled={!canAllocate || (audit.status === "allocated" && pick === audit.auditorId)} onClick={() => me && update((s) => allocate(s, audit.id, pick, me.id))}>
               {audit.status === "created" ? "Allocate" : "Reassign"}
             </Button>
             {audit.status === "allocated" && (

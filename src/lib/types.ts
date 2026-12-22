@@ -5,7 +5,13 @@ export type Result = "pass" | "partial" | "fail" | "na";
 /** property_bedroom: asked once for the property and again in each sampled bedroom (PL-094). */
 export type QuestionScope = "property" | "bedroom" | "bathroom" | "property_bedroom";
 export type AuditMode = "live" | "prelive";
-export type PropertyType = "villa" | "resort";
+export type PropertyType = "villa" | "resort" | "residency";
+
+export function propertyTypeLabel(type: PropertyType): string {
+  if (type === "villa") return "Villa";
+  if (type === "residency") return "Residency";
+  return "Resort";
+}
 
 export interface User {
   id: string;

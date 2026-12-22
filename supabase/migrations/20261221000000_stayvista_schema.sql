@@ -45,7 +45,7 @@ create table public.properties (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
   name text not null,
-  type text not null check (type in ('villa', 'resort')),
+  type text not null check (type in ('villa', 'resort', 'residency')),
   city text not null default 'Bangalore',
   locality text not null default '',
   manager_name text not null default '',

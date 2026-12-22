@@ -60,14 +60,31 @@ export function propertyItems(property: Property, questions: Question[]): Item[]
     .map((q) => ({ key: propertyKey(q.id), question: q }));
 }
 
-export function itemsForRoom(property: Property, questions: Question[], room: Room): Item[] {
+export function itemsForRoom(property: Property, questions: Question[], room: Room, audit?: Audit): Item[] {
+  const sampled = !audit || audit.rooms.some((r) => r.id === room.id);
   return questions
-    .filter((q) => isRoomScope(q, room.kind) && appliesTo(q.applicability, property.type))
+    .filter((q) => {
+      if (!appliesTo(q.applicability, property.type)) return false;
+      if (!sampled) return q.id === "PL-116" && room.kind === "bedroom";
+      return isRoomScope(q, room.kind);
+    })
     .map((q) => ({ key: roomKey(room.id, q.id), question: q, room }));
 }
 
+/** Sampled rooms, plus every other bedroom when PL-116 must be signed off for each sellable room. */
+export function roomsToCheck(audit: Audit, questions: Question[]): Room[] {
+  const needsEveryBedroom = questions.some((q) => q.id === "PL-116");
+  if (!needsEveryBedroom || audit.bedroomsTotal === null) return audit.rooms;
+  const bedrooms: Room[] = [];
+  for (let n = 1; n <= audit.bedroomsTotal; n++) {
+    const sampled = audit.rooms.find((r) => r.kind === "bedroom" && r.number === n);
+    bedrooms.push(sampled ?? { id: roomId("bedroom", n), kind: "bedroom", number: n, note: "PL-116 sign-off" });
+  }
+  return [...bedrooms, ...audit.rooms.filter((r) => r.kind === "bathroom")];
+}
+
 export function roomItems(audit: Audit, property: Property, questions: Question[]): Item[] {
-  return audit.rooms.flatMap((room) => itemsForRoom(property, questions, room));
+  return roomsToCheck(audit, questions).flatMap((room) => itemsForRoom(property, questions, room, audit));
 }
 
 export function allItems(audit: Audit, property: Property, questions: Question[]): Item[] {
@@ -97,7 +114,7 @@ export function describeKey(audit: Audit, questions: Question[], key: string): {
   const find = (id: string) => questions.find((q) => q.id === id);
   if (parts[0] === "p") return { title: find(parts[1])?.text ?? parts[1], where: "Property", questionId: parts[1] };
   if (parts[0] === "r") {
-    const room = audit.rooms.find((r) => r.id === parts[1]);
+    const room = roomsToCheck(audit, questions).find((r) => r.id === parts[1]);
     return { title: find(parts[2])?.text ?? parts[2], where: room ? roomName(room) : parts[1], questionId: parts[2] };
   }
   return { title: key, where: "" };
@@ -141,8 +158,8 @@ export function submitBlockers(audit: Audit, property: Property, questions: Ques
   const missingProps = props.filter((i) => !audit.answers[i.key]?.result).length;
   if (missingProps) blockers.push(`${missingProps} property question${missingProps > 1 ? "s" : ""} left.`);
   if (audit.roomsConfirmedAt) {
-    for (const room of audit.rooms) {
-      const missing = itemsForRoom(property, questions, room).filter((i) => !audit.answers[i.key]?.result).length;
+    for (const room of roomsToCheck(audit, questions)) {
+      const missing = itemsForRoom(property, questions, room, audit).filter((i) => !audit.answers[i.key]?.result).length;
       if (missing) blockers.push(`${roomName(room)}: ${missing} question${missing > 1 ? "s" : ""} left.`);
     }
   }

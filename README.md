@@ -18,7 +18,7 @@ Open http://localhost:3000 and pick a person. Records are kept in localStorage a
 
 ## Run with Supabase
 
-1. In your StayVista Supabase project, open the SQL editor. Run `supabase/migrations/20261221000000_stayvista_schema.sql`, then `supabase/seed.sql`.
+1. In your StayVista Supabase project, open the SQL editor. Run `supabase/migrations/20261221000000_stayvista_schema.sql`, then `supabase/seed.sql`. If the schema was already run before residencies were added, also run `supabase/migrations/20261222000000_residency_type.sql`.
    - The schema creates the tables, the row-level security rules, the status-flow trigger, the `qc_decide` function, and the private `stayvista-photos` storage bucket.
    - The seed adds the two Bangalore pilot properties.
 2. Under **Authentication → Users → Add user**, create the first admin with an email and a password. Then give them the role in the SQL editor:
@@ -55,7 +55,7 @@ Open http://localhost:3000 and pick a person. Records are kept in localStorage a
 - **Statuses** are defined in one file, `src/lib/status.ts`: `created → allocated → in_progress → qc_pending → completed`. A rejection moves the audit to `rework`, and resubmitting returns it to `qc_pending`. The same flow is enforced in the database.
 - **In field** means allocated, in progress, or rework. The dashboard tiles always sum to the total.
 - **Answers** are Pass, Partial, Fail or N/A. There is one photo slot per question; a photo is required only for Fail and Partial.
-- **Property questions** are answered once. **Room questions** are answered separately for each sampled bedroom and bathroom.
+- **Property questions** are answered once. **Room questions** are answered separately for each sampled bedroom and bathroom. On a Pre-live audit, **PL-116** is answered in every bedroom.
 - **Closing** is one property photo, the manager's name, and a signature drawn on screen.
 - **QC** accepts or rejects the whole audit. A rejection needs a reason and at least one marked item. Rework shows only those items, and QC then reviews again. The auditor can't edit an audit while QC has it or after approval.
 - **The report** opens only after approval.
@@ -68,7 +68,7 @@ The bundled checklist is the client workbook *STAYVISTA - Client Checklist*. IDs
 | Sheet | Loaded | Notes |
 | --- | --- | --- |
 | Live | 94 property, 9 bedroom, 2 bathroom (105) | The 48 mystery-only rows are excluded. **MA-046** and **MA-133** are kept; their duplicates **MA-048** and **MA-135** are left out. Bedroom or bathroom comes from column I. |
-| Pre-live | 212 property, 13 bedroom, 2 bathroom, 1 property + bedroom, plus PL-116 (229) | Every row follows its column H scope. **PL-094** (Wi-Fi) is asked for the property and in each sampled bedroom. **PL-130** is asked per sampled bedroom. **PL-116** is asked once per property and is parked (see below). Counted this way, the sheet matches the PDF: 213 general and 16 room-related rows. |
+| Pre-live | 212 property, 14 bedroom, 2 bathroom, 1 property + bedroom (229) | Every row follows its column H scope, except **PL-116**, which is answered in every bedroom. **PL-094** (Wi-Fi) is asked for the property and in each sampled bedroom. **PL-130** is asked per sampled bedroom. Counted this way, the sheet matches the PDF: 213 general and 16 room-related rows. |
 
 - **Applicability** filters questions by property type. For example, Resort/Residency questions don't appear for a villa.
 - **Upload (Admin → Checklist):** reads the .xlsx in the browser and checks every row before anything loads. It checks the headers, the ID format, duplicate IDs, applicability, criticality and scope, and lists each problem with its row number.
@@ -84,11 +84,15 @@ The bundled checklist is the client workbook *STAYVISTA - Client Checklist*. IDs
 3. **QC assignment:** a submitted audit goes to the first QC reviewer. Admin can change the reviewer from the QC queue.
 4. **Location:** it is recorded once, when the audit starts. If permission is denied, the audit continues and QC sees why.
 
+## Decided
+
+- **PL-116** is answered in every bedroom, because the question asks for every sellable room. Other room questions stay on the 50% sample.
+- The auditor types the bedroom and bathroom counts after starting the audit.
+
 ## Parked (not decided)
 
 - Who selects the sample: the app suggests rooms, and the auditor can swap them.
 - Attached bathrooms, common bathrooms, or both.
-- Whether PL-116 requires every room to be signed off. The app keeps 50% sampling.
 
 ## Not in this version
 

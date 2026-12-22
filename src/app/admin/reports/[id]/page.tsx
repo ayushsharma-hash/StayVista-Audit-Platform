@@ -6,11 +6,11 @@ import { useState } from "react";
 import { Lightbox, Photo } from "@/components/photo";
 import { Brand, Shell } from "@/components/shell";
 import { Button, Card, Icon, Notice, ResultPill, cx, formatDate } from "@/components/ui";
-import { RESULT_LABEL, RESULTS, allItems, itemsForRoom, propertyItems, roomName, tally, type Item, type Tally } from "@/lib/audit";
+import { RESULT_LABEL, RESULTS, allItems, itemsForRoom, propertyItems, roomName, roomsToCheck, tally, type Item, type Tally } from "@/lib/audit";
 import { checklistFor, MODE_LABEL } from "@/lib/checklist";
 import { useStore } from "@/lib/store";
 import { isReportAvailable, STATUS_LABEL } from "@/lib/status";
-import type { Audit, Property } from "@/lib/types";
+import { propertyTypeLabel, type Audit, type Property } from "@/lib/types";
 
 export default function ReportPage() {
   return (
@@ -85,7 +85,7 @@ function ReportBody({ audit, property }: { audit: Audit; property: Property }) {
               <p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-brand">{MODE_LABEL[audit.mode]} property audit · {audit.cycle}</p>
               <h1 className="mt-1 font-serif text-[32px] leading-tight text-ink">{property.name}</h1>
               <p className="mt-1 text-muted">
-                {property.code} · {property.type === "villa" ? "Villa" : "Resort"} · {property.locality}, {property.city}
+                {property.code} · {propertyTypeLabel(property.type)} · {property.locality}, {property.city}
               </p>
             </div>
             <div className="rounded-xl bg-pass-soft px-4 py-3 text-sm text-pass">
@@ -143,10 +143,15 @@ function ReportBody({ audit, property }: { audit: Audit; property: Property }) {
           <ItemList audit={audit} items={propItems} onOpen={(id, c) => setOpen({ id, caption: c })} />
         </Section>
 
-        {audit.rooms.map((room) => {
-          const items = itemsForRoom(property, qs, room);
+        {roomsToCheck(audit, qs).map((room) => {
+          const items = itemsForRoom(property, qs, room, audit);
           return (
-            <Section key={room.id} title={roomName(room)} sub={room.note || (room.kind === "bedroom" ? "Sampled bedroom" : "Sampled bathroom")} t={tally(audit, items)}>
+            <Section
+              key={room.id}
+              title={roomName(room)}
+              sub={room.note || (audit.rooms.some((r) => r.id === room.id) ? (room.kind === "bedroom" ? "Sampled bedroom" : "Sampled bathroom") : "PL-116 sign-off")}
+              t={tally(audit, items)}
+            >
               <ItemList audit={audit} items={items} onOpen={(id, c) => setOpen({ id, caption: c })} />
             </Section>
           );

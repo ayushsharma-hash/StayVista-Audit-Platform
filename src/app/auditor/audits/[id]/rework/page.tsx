@@ -10,6 +10,7 @@ import { Shell } from "@/components/shell";
 import { Button, Icon, Notice, ProgressBar, ResultPill, StatusBadge, formatDate } from "@/components/ui";
 import { CLOSING_PHOTO, CLOSING_SIGNATURE, isReworkFixed, lastRejection, photoRequired, propertyItems, reworkView, roomItems, type Item } from "@/lib/audit";
 import { setAnswer, submitAudit } from "@/lib/actions";
+import { MODE_LABEL } from "@/lib/checklist";
 import { useStore } from "@/lib/store";
 
 export default function ReworkPage() {
@@ -72,7 +73,7 @@ function Rework() {
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-fail">Rework</p>
           <h1 className="mt-1 font-serif text-[26px] leading-tight text-ink">{property.name}</h1>
           <p className="mt-0.5 text-sm text-muted">
-            {audit.code} · Live audit · {audit.cycle}
+            {audit.code} · {MODE_LABEL[audit.mode]} audit · {audit.cycle}
           </p>
         </div>
         <StatusBadge status={audit.status} className="mt-1" />

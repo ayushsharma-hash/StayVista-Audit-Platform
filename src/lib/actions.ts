@@ -1,4 +1,4 @@
-import { buildRooms, defaultPicks, isReworkFixed, submitBlockers } from "./audit";
+import { buildRooms, defaultPicks, isReworkFixed, sampleSize, submitBlockers } from "./audit";
 import { activeChecklist, checklistFor } from "./checklist";
 import { canTransition, isLockedForAuditor, type AuditStatus } from "./status";
 import type { Answer, AppState, Audit, AuditMode, ChecklistVersion, Closing, GpsFix, Property, PropertyType, Role, User } from "./types";
@@ -55,7 +55,7 @@ export function addProperty(
   const locality = input.locality.trim();
   const managerName = input.managerName.trim();
   if (!code || !name || !city || !locality || !managerName) return state;
-  if (input.type !== "villa" && input.type !== "resort") return state;
+  if (input.type !== "villa" && input.type !== "resort" && input.type !== "residency") return state;
   if (state.properties.some((p) => p.code.toUpperCase() === code)) return state;
   const property: Property = { id: newId(), code, name, type: input.type, city, locality, managerName };
   return { ...state, properties: [...state.properties, property].sort((a, b) => a.name.localeCompare(b.name)) };
@@ -91,6 +91,7 @@ export function createAudit(state: AppState, input: { propertyId: string; mode: 
 }
 
 export function allocate(state: AppState, auditId: string, auditorId: string, by: string): AppState {
+  if (!state.users.some((u) => u.id === auditorId && u.role === "auditor")) return state;
   return withAudit(state, auditId, (a) => {
     if (a.status === "allocated") {
       a.auditorId = auditorId;
@@ -178,6 +179,9 @@ export function setRoomPicks(state: AppState, auditId: string, bedPicks: number[
 export function confirmRooms(state: AppState, auditId: string): AppState {
   return withAudit(state, auditId, (a) => {
     if (!editable(a) || a.bedroomsTotal === null || a.bathroomsTotal === null) return null;
+    const beds = a.rooms.filter((r) => r.kind === "bedroom").length;
+    const baths = a.rooms.filter((r) => r.kind === "bathroom").length;
+    if (beds !== sampleSize(a.bedroomsTotal) || baths !== sampleSize(a.bathroomsTotal)) return null;
     a.roomsConfirmedAt = nowIso();
     return a;
   });

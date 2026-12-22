@@ -17,6 +17,7 @@ import {
   progress,
   propertyItems,
   roomName,
+  roomsToCheck,
   roomsEntered,
   sampleSize,
   submitBlockers,
@@ -25,7 +26,7 @@ import {
 import { confirmRooms, reopenRooms, setAnswer, setRoomPicks, setRoomTotals, startAudit, submitAudit } from "@/lib/actions";
 import { checklistFor, MODE_LABEL } from "@/lib/checklist";
 import { useStore } from "@/lib/store";
-import type { Audit, GpsFix, Property, Question, Result } from "@/lib/types";
+import { propertyTypeLabel, type Audit, type GpsFix, type Property, type Question, type Result } from "@/lib/types";
 
 type Step = "rooms" | "property" | "roomqs" | "closing" | "submit";
 const STEPS: { id: Step; label: string }[] = [
@@ -127,7 +128,7 @@ function StartScreen({ audit, property, qs }: P) {
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           <div>
             <dt className="text-muted">Property type</dt>
-            <dd className="font-medium text-ink">{property.type === "villa" ? "Villa" : "Resort"}</dd>
+            <dd className="font-medium text-ink">{propertyTypeLabel(property.type)}</dd>
           </div>
           <div>
             <dt className="text-muted">Property manager</dt>
@@ -137,7 +138,7 @@ function StartScreen({ audit, property, qs }: P) {
         <ol className="mt-5 space-y-2 border-t border-line pt-4 text-[14px] text-ink">
           <li>1. Count the bedrooms and bathrooms on site, then confirm the sampled rooms.</li>
           <li>2. Answer {items} property questions.</li>
-          <li>3. Check each sampled bedroom and bathroom.</li>
+          <li>3. Check each sampled bedroom and bathroom. On a Pre-live audit, PL-116 is answered in every bedroom.</li>
           <li>4. Closing photo and the manager’s signature, then submit.</li>
         </ol>
         <p className="mt-4 text-xs text-muted">A photo is needed for every Fail or Partial answer. Pass and N/A need no photo.</p>
@@ -200,7 +201,7 @@ function InProgress({ audit, property, qs }: P) {
   const stepDone: Record<Step, boolean> = {
     rooms: Boolean(audit.roomsConfirmedAt),
     property: propertyItems(property, qs).every((i) => isComplete(audit.answers[i.key])),
-    roomqs: Boolean(audit.roomsConfirmedAt) && audit.rooms.every((r) => itemsForRoom(property, qs, r).every((i) => isComplete(audit.answers[i.key]))),
+    roomqs: Boolean(audit.roomsConfirmedAt) && roomsToCheck(audit, qs).every((r) => itemsForRoom(property, qs, r, audit).every((i) => isComplete(audit.answers[i.key]))),
     closing: closingComplete(audit),
     submit: false,
   };
@@ -360,8 +361,8 @@ function RoomsStep({ audit, onDone }: { audit: Audit; onDone: () => void }) {
   return (
     <div className="space-y-4">
       <Card className="p-5">
-        <h2 className="font-serif text-xl text-ink">How many rooms does the property have?</h2>
-        <p className="mt-1 text-sm text-muted">Count them on site and type both numbers.</p>
+        <h2 className="font-serif text-xl text-ink">How many bedrooms and bathrooms?</h2>
+        <p className="mt-1 text-sm text-muted">Count them on site and type both numbers. The auditor enters these; they are not set when the property is added.</p>
         <div className="mt-4 grid grid-cols-2 gap-4">
           <CountInput label="Bedrooms" value={audit.bedroomsTotal} onChange={(n) => update((s) => setRoomTotals(s, audit.id, n, audit.bathroomsTotal))} />
           <CountInput label="Bathrooms" value={audit.bathroomsTotal} onChange={(n) => update((s) => setRoomTotals(s, audit.id, audit.bedroomsTotal, n))} />
@@ -372,7 +373,7 @@ function RoomsStep({ audit, onDone }: { audit: Audit; onDone: () => void }) {
       {entered ? (
         <Card className="p-5">
           <h2 className="font-serif text-xl text-ink">Rooms to check</h2>
-          <p className="mt-1 text-sm text-muted">Half of the bedrooms and half of the bathrooms, rounded up. Tap a room to swap it in.</p>
+          <p className="mt-1 text-sm text-muted">Half of the bedrooms and half of the bathrooms, rounded up. Tap a room to swap it in. On a Pre-live audit, every bedroom still gets the PL-116 sign-off question.</p>
           <RoomPicker label="Bedrooms" total={bedTotal} picks={bedPicks} need={bedNeed} onToggle={(n) => toggle("bedroom", n)} />
           <RoomPicker label="Bathrooms" total={bathTotal} picks={bathPicks} need={bathNeed} onToggle={(n) => toggle("bathroom", n)} />
 
@@ -543,9 +544,10 @@ function PropertyStep({ audit, property, qs }: P) {
 /* ---------------- Step 3: room checks ---------------- */
 
 function RoomChecksStep({ audit, property, qs, onNeedRooms }: P & { onNeedRooms: () => void }) {
-  const [roomId, setRoomId] = useState(audit.rooms[0]?.id);
+  const rooms = roomsToCheck(audit, qs);
+  const [roomId, setRoomId] = useState(rooms[0]?.id);
   const h = useAnswerHandlers(audit);
-  const room = audit.rooms.find((r) => r.id === roomId) ?? audit.rooms[0];
+  const room = rooms.find((r) => r.id === roomId) ?? rooms[0];
 
   if (!audit.roomsConfirmedAt) {
     return (
@@ -558,15 +560,15 @@ function RoomChecksStep({ audit, property, qs, onNeedRooms }: P & { onNeedRooms:
   }
   if (!room) return <Notice title="No rooms sampled">No bedrooms or bathrooms were entered for this property.</Notice>;
 
-  const items = itemsForRoom(property, qs, room);
-  const roomIdx = audit.rooms.findIndex((r) => r.id === room.id);
-  const next = audit.rooms[roomIdx + 1];
+  const items = itemsForRoom(property, qs, room, audit);
+  const roomIdx = rooms.findIndex((r) => r.id === room.id);
+  const next = rooms[roomIdx + 1];
 
   return (
     <div className="space-y-3">
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        {audit.rooms.map((r) => {
-          const ri = itemsForRoom(property, qs, r);
+        {rooms.map((r) => {
+          const ri = itemsForRoom(property, qs, r, audit);
           const d = ri.filter((i) => isComplete(audit.answers[i.key])).length;
           const complete = d === ri.length;
           return (

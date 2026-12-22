@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "StayVista Audit",
-  description: "Property audits, QC review and reports for StayVista villas and resorts.",
+  description: "Property audits, QC review and reports for StayVista villas, resorts and residencies.",
 };
 
 export const viewport: Viewport = {

@@ -5,7 +5,8 @@ import { Shell } from "@/components/shell";
 import { Card, EmptyState, Icon, PageHeader, ProgressBar, StatusBadge, formatDate } from "@/components/ui";
 import { lastRejection, progress, reworkRemaining } from "@/lib/audit";
 import { useStore } from "@/lib/store";
-import type { Audit } from "@/lib/types";
+import { MODE_LABEL } from "@/lib/checklist";
+import { propertyTypeLabel, type Audit } from "@/lib/types";
 
 const ORDER: Record<string, number> = { rework: 0, in_progress: 1, allocated: 2, qc_pending: 3, completed: 4, created: 5 };
 
@@ -69,7 +70,7 @@ function AuditRow({ audit }: { audit: Audit }) {
           <div className="min-w-0">
             <p className="truncate font-serif text-[19px] text-ink">{p.name}</p>
             <p className="mt-0.5 text-sm text-muted">
-              {p.locality} · {p.type === "villa" ? "Villa" : "Resort"} · Live audit · {audit.cycle}
+              {p.locality} · {propertyTypeLabel(p.type)} · {MODE_LABEL[audit.mode]} audit · {audit.cycle}
             </p>
           </div>
           <StatusBadge status={audit.status} />

@@ -6,10 +6,10 @@ import { useMemo, useState } from "react";
 import { Lightbox, Photo } from "@/components/photo";
 import { Shell } from "@/components/shell";
 import { Button, Card, Icon, Notice, ResultPill, StatusBadge, cx, formatDate } from "@/components/ui";
-import { CLOSING_PHOTO, CLOSING_SIGNATURE, bySection, itemsForRoom, propertyItems, roomName, tally, allItems, type Item } from "@/lib/audit";
+import { CLOSING_PHOTO, CLOSING_SIGNATURE, bySection, itemsForRoom, propertyItems, roomName, roomsToCheck, tally, allItems, type Item } from "@/lib/audit";
 import { qcAccept, qcReject } from "@/lib/actions";
 import { useStore } from "@/lib/store";
-import type { Audit, Property } from "@/lib/types";
+import { propertyTypeLabel, type Audit, type Property } from "@/lib/types";
 
 export default function QcReviewPage() {
   return (
@@ -83,7 +83,7 @@ function ReviewBody({ audit, property }: { audit: Audit; property: Property }) {
 
   const groups: { title: string; sub?: string; items: Item[] }[] = [
     ...bySection(propertyItems(property, qs)).map((g) => ({ title: g.section.replace(/^\d+\.\s*/, ""), sub: "Property", items: g.items })),
-    ...audit.rooms.map((r) => ({ title: roomName(r), sub: r.note || undefined, items: itemsForRoom(property, qs, r) })),
+    ...roomsToCheck(audit, qs).map((r) => ({ title: roomName(r), sub: r.note || undefined, items: itemsForRoom(property, qs, r, audit) })),
   ];
 
   return (
@@ -97,7 +97,7 @@ function ReviewBody({ audit, property }: { audit: Audit; property: Property }) {
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">QC review · Round {canDecide ? audit.qcRounds.length + 1 : audit.qcRounds.length}</p>
           <h1 className="mt-1 font-serif text-[28px] leading-tight text-ink">{property.name}</h1>
           <p className="mt-0.5 text-sm text-muted">
-            {audit.code} · {property.type === "villa" ? "Villa" : "Resort"} · {property.locality} · {audit.cycle}
+            {audit.code} · {propertyTypeLabel(property.type)} · {property.locality} · {audit.cycle}
           </p>
         </div>
         <StatusBadge status={audit.status} />
@@ -116,11 +116,13 @@ function ReviewBody({ audit, property }: { audit: Audit; property: Property }) {
             />
             <Meta
               label="Bedrooms"
-              value={`${audit.rooms.filter((r) => r.kind === "bedroom").length} of ${audit.bedroomsTotal} checked`}
+              value={`${audit.rooms.filter((r) => r.kind === "bedroom").length} of ${audit.bedroomsTotal} sampled`}
+              sub={qs.some((q) => q.id === "PL-116") ? "PL-116 answered in every bedroom" : undefined}
+              subTone="muted"
             />
             <Meta
               label="Bathrooms"
-              value={`${audit.rooms.filter((r) => r.kind === "bathroom").length} of ${audit.bathroomsTotal} checked`}
+              value={`${audit.rooms.filter((r) => r.kind === "bathroom").length} of ${audit.bathroomsTotal} sampled`}
             />
             <Meta label="Results" value={`${t.pass} pass · ${t.partial} partial`} sub={`${t.fail} fail · ${t.na} N/A`} subTone="muted" />
             <Meta label="Manager" value={audit.closing.managerName || "—"} />
