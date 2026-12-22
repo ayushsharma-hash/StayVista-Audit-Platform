@@ -92,7 +92,7 @@ The bundled checklist is the client workbook *STAYVISTA - Client Checklist*. IDs
 
 ## Not in this version
 
-Cloudflare R2, offline sync, mystery audits, and a property editor. Properties come from `supabase/seed.sql`, or from the sample data in demo mode.
+Cloudflare R2, offline sync, and mystery audits. An admin can add a property from **Audits → Add property**. The two Bangalore pilot properties are also in `supabase/seed.sql` and in the demo sample data.
 
 ## Project layout
 

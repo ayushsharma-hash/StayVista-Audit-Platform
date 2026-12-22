@@ -1,7 +1,7 @@
 import { buildRooms, defaultPicks, isReworkFixed, submitBlockers } from "./audit";
 import { activeChecklist, checklistFor } from "./checklist";
 import { canTransition, isLockedForAuditor, type AuditStatus } from "./status";
-import type { Answer, AppState, Audit, AuditMode, ChecklistVersion, Closing, GpsFix, Role, User } from "./types";
+import type { Answer, AppState, Audit, AuditMode, ChecklistVersion, Closing, GpsFix, Property, PropertyType, Role, User } from "./types";
 
 /**
  * Pure state changes. Each returns a new state, or the same state when the change
@@ -44,6 +44,22 @@ export function signIn(state: AppState, userId: string | null): AppState {
 }
 
 /* ---------------- Admin ---------------- */
+
+export function addProperty(
+  state: AppState,
+  input: { code: string; name: string; type: PropertyType; city: string; locality: string; managerName: string },
+): AppState {
+  const code = input.code.trim().toUpperCase();
+  const name = input.name.trim();
+  const city = input.city.trim();
+  const locality = input.locality.trim();
+  const managerName = input.managerName.trim();
+  if (!code || !name || !city || !locality || !managerName) return state;
+  if (input.type !== "villa" && input.type !== "resort") return state;
+  if (state.properties.some((p) => p.code.toUpperCase() === code)) return state;
+  const property: Property = { id: newId(), code, name, type: input.type, city, locality, managerName };
+  return { ...state, properties: [...state.properties, property].sort((a, b) => a.name.localeCompare(b.name)) };
+}
 
 export function createAudit(state: AppState, input: { propertyId: string; mode: AuditMode; cycle: string }, by: string): AppState {
   const property = state.properties.find((p) => p.id === input.propertyId);

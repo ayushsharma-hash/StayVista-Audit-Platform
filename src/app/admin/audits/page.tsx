@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
 import { Button, Card, Field, PageHeader, ProgressBar, StatusBadge, formatDate, inputClass } from "@/components/ui";
 import { progress } from "@/lib/audit";
-import { allocate, createAudit, unallocate } from "@/lib/actions";
+import { addProperty, allocate, createAudit, unallocate } from "@/lib/actions";
 import { activeChecklist, checklistFor, MODE_LABEL } from "@/lib/checklist";
 import { useStore } from "@/lib/store";
 import { AUDIT_STATUSES, STATUS_LABEL, type AuditStatus } from "@/lib/status";
-import type { Audit, AuditMode } from "@/lib/types";
+import type { Audit, AuditMode, PropertyType } from "@/lib/types";
 
 export default function AdminAuditsPage() {
   return (
@@ -23,20 +23,115 @@ function Audits() {
   const { state, me, update } = useStore();
   const [filter, setFilter] = useState<AuditStatus | "all">("all");
   const [creating, setCreating] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [propertyId, setPropertyId] = useState(state.properties[0]?.id ?? "");
   const [cycle, setCycle] = useState("January 2027");
   const [mode, setMode] = useState<AuditMode>("live");
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [type, setType] = useState<PropertyType>("villa");
+  const [city, setCity] = useState("Bangalore");
+  const [locality, setLocality] = useState("");
+  const [managerName, setManagerName] = useState("");
+  const [propertyError, setPropertyError] = useState("");
+  const [justAdded, setJustAdded] = useState("");
   const active = activeChecklist(state.checklists, mode);
+
+  useEffect(() => {
+    if (justAdded) {
+      const match = state.properties.find((p) => p.code === justAdded);
+      if (match) {
+        setPropertyId(match.id);
+        setJustAdded("");
+        return;
+      }
+    }
+    if (!state.properties.some((p) => p.id === propertyId)) setPropertyId(state.properties[0]?.id ?? "");
+  }, [state.properties, propertyId, justAdded]);
   const list = state.audits.filter((a) => filter === "all" || a.status === filter);
+  const propertyReady = Boolean(code.trim() && name.trim() && city.trim() && locality.trim() && managerName.trim());
 
   return (
     <>
       <PageHeader
         eyebrow="Admin"
         title="Audits"
-        description="Create an audit for a property, then allocate it to an auditor."
-        actions={<Button onClick={() => setCreating((c) => !c)}>{creating ? "Close" : "New audit"}</Button>}
+        description="Add a property, create an audit for it, then allocate that audit to an auditor."
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setAdding((v) => !v)}>
+              {adding ? "Close" : "Add property"}
+            </Button>
+            <Button onClick={() => setCreating((c) => !c)}>{creating ? "Close" : "New audit"}</Button>
+          </>
+        }
       />
+
+      {adding && (
+        <Card className="mb-6 p-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Property code" hint="Unique, for example BLR-V-0143">
+              <input className={inputClass} value={code} onChange={(e) => setCode(e.target.value)} />
+            </Field>
+            <Field label="Name">
+              <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+            <Field label="Type">
+              <select className={inputClass} value={type} onChange={(e) => setType(e.target.value as PropertyType)}>
+                <option value="villa">Villa</option>
+                <option value="resort">Resort</option>
+              </select>
+            </Field>
+            <Field label="City">
+              <input className={inputClass} value={city} onChange={(e) => setCity(e.target.value)} />
+            </Field>
+            <Field label="Locality">
+              <input className={inputClass} value={locality} onChange={(e) => setLocality(e.target.value)} />
+            </Field>
+            <Field label="Property manager">
+              <input className={inputClass} value={managerName} onChange={(e) => setManagerName(e.target.value)} />
+            </Field>
+          </div>
+          {propertyError && <p className="mt-3 text-sm text-fail">{propertyError}</p>}
+          <div className="mt-4">
+            <Button
+              disabled={!propertyReady}
+              onClick={() => {
+                const nextCode = code.trim().toUpperCase();
+                if (state.properties.some((p) => p.code.toUpperCase() === nextCode)) {
+                  setPropertyError("That property code is already used.");
+                  return;
+                }
+                update((s) => addProperty(s, { code, name, type, city, locality, managerName }));
+                setCode("");
+                setName("");
+                setLocality("");
+                setManagerName("");
+                setPropertyError("");
+                setJustAdded(nextCode);
+                setAdding(false);
+                setCreating(true);
+              }}
+            >
+              Save property
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      <Card className="mb-6 divide-y divide-line">
+        {state.properties.length === 0 && <p className="px-5 py-6 text-center text-sm text-muted">No properties yet. Add one before creating an audit.</p>}
+        {state.properties.map((p) => (
+          <div key={p.id} className="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:items-baseline sm:justify-between">
+            <p className="font-medium text-ink">
+              {p.name} <span className="font-normal text-muted">· {p.code}</span>
+            </p>
+            <p className="text-sm text-muted">
+              {p.type === "villa" ? "Villa" : "Resort"} · {p.locality}, {p.city} · {p.managerName}
+            </p>
+          </div>
+        ))}
+      </Card>
 
       {creating && (
         <Card className="mb-6 p-5">
@@ -63,7 +158,7 @@ function Audits() {
               disabled={!active || !propertyId}
               onClick={() => {
                 if (!me) return;
-                update((s) => createAudit(s, { propertyId, mode, cycle: cycle.trim() || "Unscheduled" }, me.id));
+                update((s) => createAudit(s, { propertyId: propertyId || state.properties[0]?.id, mode, cycle: cycle.trim() || "Unscheduled" }, me.id));
                 setCreating(false);
                 setFilter("all");
               }}

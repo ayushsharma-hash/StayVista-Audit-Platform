@@ -181,6 +181,22 @@ export async function persistChange(db: SupabaseClient, prev: AppState, next: Ap
     }
   }
 
+  // New properties (admin only).
+  for (const p of next.properties) {
+    if (prev.properties.some((x) => x.id === p.id)) continue;
+    check(
+      await db.from("properties").insert({
+        id: p.id,
+        code: p.code,
+        name: p.name,
+        type: p.type,
+        city: p.city,
+        locality: p.locality,
+        manager_name: p.managerName,
+      }),
+    );
+  }
+
   // New checklist versions (admin only).
   for (const v of next.checklists) {
     if (prev.checklists.some((c) => c.id === v.id)) continue;
